@@ -225,12 +225,15 @@
       .page { height: auto !important; min-height: 277mm; overflow: visible !important; }
     }
 
-  /* svg-min-10 */ svg text { min-font-size: 10px; }
-  
     /* chart-no-overlap-v22 */
     .diagram-box svg { max-height: 175px !important; height: auto !important; width: auto !important; max-width: 100% !important; }
     .diagram-box:first-of-type svg { max-height: 165px !important; }
     .diagram-box svg text { font-size: 12px !important; }
+
+    /* 列印時確保所有文字與 SVG 圖表文字至少為 12px */
+    @media print {
+      svg text { font-size: 12px !important; }
+    }
   </style>
 </head>
 <body>
@@ -591,6 +594,39 @@
       <div class="page-footer"><span>中華航空 (2610) 財務報表分析報告</span><span>第 9 頁</span></div></section>
   </div>
   <script>
+    (function enforceMinimumPrintFont() {
+      const minimumPx = 12;
+      const adjusted = new Map();
+
+      function hasVisibleText(el) {
+        if (el.matches('svg text')) return true;
+        return Array.from(el.childNodes).some(node =>
+          node.nodeType === Node.TEXT_NODE && node.textContent.trim()
+        );
+      }
+
+      function beforePrint() {
+        document.querySelectorAll('body *').forEach(el => {
+          if (!hasVisibleText(el)) return;
+          const size = parseFloat(getComputedStyle(el).fontSize);
+          if (Number.isFinite(size) && size < minimumPx) {
+            adjusted.set(el, el.style.fontSize);
+            el.style.fontSize = `${minimumPx}px`;
+          }
+        });
+      }
+
+      function afterPrint() {
+        adjusted.forEach((originalSize, el) => {
+          el.style.fontSize = originalSize;
+        });
+        adjusted.clear();
+      }
+
+      window.addEventListener('beforeprint', beforePrint);
+      window.addEventListener('afterprint', afterPrint);
+    })();
+
     (function syncPageNumbers() {
       const pages = document.querySelectorAll('.report-wrap > .page');
       pages.forEach((page, idx) => {
